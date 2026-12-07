@@ -76,12 +76,15 @@
         linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
     }
 
-    /* Brand Lockup Gradient Text */
+    /* Brand Lockup Gradient Text (Mobile-Safe Static Gradient + Position Sweep) */
     .lockup-grad-text {
       display: inline-block;
       padding: 2px 3px 5px 2px;
       margin: -2px -3px -5px -2px;
-      background-image: linear-gradient(62deg, #00f2fe 0%, #00f2fe 100%);
+      background-image: linear-gradient(62deg, #ffffff 0%, #ffffff 42%, #a6fcff 48%, #00f2fe 54%, #00f2fe 100%);
+      background-size: 360% 100%;
+      background-position: 100% 0%;
+      background-repeat: no-repeat;
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -101,14 +104,14 @@
       <!-- Brand Logo: Bottom-Left Chevron White Flood -> 1s Radiant Pulse -> Smooth Return -->
       <a href="#" class="flex items-center gap-2.5 sm:gap-3.5 group shrink-0 select-none" aria-label="CyanCollective Home">
         
-        <!-- Chevron SVG -->
-        <svg id="chev-svg" class="h-8 sm:h-9 md:h-10 w-auto shrink-0" viewBox="0 0 362 395" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Chevron SVG (Explicit dimensions prevent Mobile Safari flex collapse) -->
+        <svg id="chev-svg" class="w-[29px] sm:w-[33px] md:w-[37px] h-8 sm:h-9 md:h-10 shrink-0" viewBox="0 0 362 395" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <linearGradient id="chev-grad" gradientUnits="userSpaceOnUse" x1="0" y1="395" x2="362" y2="60">
+            <linearGradient id="chev-grad" gradientUnits="userSpaceOnUse" x1="-362" y1="395" x2="724" y2="60" gradientTransform="translate(-520, 0)">
               <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="0%" stop-color="#a6fcff" />
-              <stop offset="0%" stop-color="#00f2fe" />
+              <stop offset="38%" stop-color="#ffffff" />
+              <stop offset="45%" stop-color="#a6fcff" />
+              <stop offset="52%" stop-color="#00f2fe" />
               <stop offset="100%" stop-color="#00f2fe" />
             </linearGradient>
           </defs>
@@ -118,14 +121,14 @@
         </svg>
 
         <!-- 1. MOBILE & SMALL TABLET (< 768px): Condensed "CC" -->
-        <div class="flex md:hidden items-center select-none">
+        <div id="wrap-mobile" class="flex md:hidden items-center select-none">
           <span id="txt-cc" class="text-[32px] sm:text-[36px] font-black tracking-tighter leading-none lockup-grad-text">
             CC
           </span>
         </div>
 
         <!-- 2. DESKTOP FULL LOCKUP (>= 768px): Full Wordmark + Subhead -->
-        <div class="hidden md:flex flex-col justify-between h-10 py-[1px] select-none">
+        <div id="wrap-desktop" class="hidden md:flex flex-col justify-between h-10 py-[1px] select-none">
           <span id="txt-title" class="text-[22px] font-extrabold tracking-tight leading-none lockup-grad-text">
             CyanCollective
           </span>
@@ -1075,12 +1078,12 @@
       if (window.innerWidth >= 768) toggleMobileMenu(true);
     });
 
-    // 9. Tuned Brand Lockup Choreography (Flood -> 1s Radiant Pulse -> Return)
+    // 9. Tuned Brand Lockup Choreography (Mobile-Safe: Flood -> 1s Radiant Pulse -> Return)
     (function initBrandLockup() {
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
       const chevSvg = document.getElementById('chev-svg');
       const chevGrad = document.getElementById('chev-grad');
+      const wrapMobile = document.getElementById('wrap-mobile');
+      const wrapDesktop = document.getElementById('wrap-desktop');
       const textEls = [
         document.getElementById('txt-title'),
         document.getElementById('txt-sub'),
@@ -1089,13 +1092,11 @@
 
       if (!chevSvg || !chevGrad || !textEls.length) return;
 
-      const stops = chevGrad.querySelectorAll('stop');
       const cfg = {
         floodDur: 0.7,
         pulseDur: 1.0,
         returnDur: 2.5,
         restDur: 0.3,
-        softness: 0.4,
         glowBoost: 0.7
       };
       const totalDur = cfg.floodDur + cfg.pulseDur + cfg.returnDur + cfg.restDur;
@@ -1131,14 +1132,12 @@
           activeEls.forEach(el => { lockRight = Math.max(lockRight, el.getBoundingClientRect().right); });
 
           const totalW = Math.max(1, lockRight - chevBox.left);
-          const soft = cfg.softness;
-          const waveX = (-soft * totalW) + floodProgress * (totalW * (1 + soft * 2));
+          const waveX = (-0.12 * totalW) + floodProgress * (totalW * 1.24);
 
-          // Chevron SVG stops
-          const chevW = waveX / chevBox.width;
-          stops[1].setAttribute('offset', (clamp01(chevW - soft) * 100).toFixed(2) + '%');
-          stops[2].setAttribute('offset', (clamp01(chevW - soft * 0.45) * 100).toFixed(2) + '%');
-          stops[3].setAttribute('offset', (clamp01(chevW) * 100).toFixed(2) + '%');
+          // 1. Chevron SVG gradientTransform (reliable repaint on iOS Safari)
+          const chevLocalW = clamp01(waveX / chevBox.width);
+          const tx = -520 + chevLocalW * 940;
+          chevGrad.setAttribute('gradientTransform', `translate(${tx.toFixed(1)}, 0)`);
 
           let chevPulse = 0;
           if (pulseProgress >= 0) {
@@ -1150,29 +1149,31 @@
             `drop-shadow(0 0 ${cWhite.toFixed(1)}px rgba(255,255,255,${Math.min(0.6, 0.2 + floodProgress * 0.2 + chevPulse * 0.35).toFixed(2)})) ` +
             `drop-shadow(0 0 ${cCyan.toFixed(1)}px rgba(0,242,254,${Math.min(0.75, 0.35 + chevPulse * 0.4).toFixed(2)}))`;
 
-          // Wordmark & CC spans
+          // 2. Text gradient position sweep (static linear-gradient prevents WebKit text vanishing)
           activeEls.forEach(el => {
             const box = el.getBoundingClientRect();
-            const localW = (waveX - (box.left - chevBox.left)) / box.width;
-            const s3 = clamp01(localW) * 100;
-            const s2 = clamp01(localW - soft * 0.45) * 100;
-            const s1 = clamp01(localW - soft) * 100;
-
-            el.style.backgroundImage =
-              `linear-gradient(62deg, #ffffff 0%, #ffffff ${s1.toFixed(2)}%, #a6fcff ${s2.toFixed(2)}%, #00f2fe ${s3.toFixed(2)}%, #00f2fe 100%)`;
-
-            const centerU = ((box.left + box.width * 0.5) - chevBox.left) / totalW;
-            let txtPulse = 0;
-            if (pulseProgress >= 0) {
-              txtPulse = Math.max(0, 1 - Math.abs(pulseProgress - centerU * 0.65) * 2.2) * cfg.glowBoost;
-            }
-            const scale = el.id === 'txt-sub' ? 0.45 : 1;
-            const whiteGlow = (floodProgress * 3.5 + txtPulse * 6.5) * scale;
-            const cyanGlow = (6 + floodProgress * 4 + txtPulse * 11) * scale;
-            el.style.filter =
-              `drop-shadow(0 0 ${whiteGlow.toFixed(1)}px rgba(255,255,255,${Math.min(0.55, 0.15 + floodProgress * 0.2 + txtPulse * 0.3).toFixed(2)})) ` +
-              `drop-shadow(0 0 ${cyanGlow.toFixed(1)}px rgba(0,242,254,${Math.min(0.7, 0.32 + txtPulse * 0.38).toFixed(2)}))`;
+            const localW = clamp01((waveX - (box.left - chevBox.left)) / box.width);
+            const posPct = ((1 - localW) * 100).toFixed(2);
+            el.style.backgroundPosition = `${posPct}% 0%`;
           });
+
+          // 3. Glow applied to wrapper divs rather than background-clipped spans
+          let txtPulse = 0;
+          if (pulseProgress >= 0) {
+            txtPulse = Math.max(0, 1 - Math.abs(pulseProgress - 0.42) * 2.2) * cfg.glowBoost;
+          }
+          const whiteGlow = floodProgress * 3 + txtPulse * 5.5;
+          const cyanGlow = 5 + floodProgress * 4 + txtPulse * 10;
+          const textFilter =
+            `drop-shadow(0 0 ${whiteGlow.toFixed(1)}px rgba(255,255,255,${Math.min(0.5, 0.15 + floodProgress * 0.18 + txtPulse * 0.28).toFixed(2)})) ` +
+            `drop-shadow(0 0 ${cyanGlow.toFixed(1)}px rgba(0,242,254,${Math.min(0.65, 0.3 + txtPulse * 0.35).toFixed(2)}))`;
+
+          if (wrapMobile && wrapMobile.getBoundingClientRect().width > 0) {
+            wrapMobile.style.filter = textFilter;
+          }
+          if (wrapDesktop && wrapDesktop.getBoundingClientRect().width > 0) {
+            wrapDesktop.style.filter = textFilter;
+          }
         }
 
         requestAnimationFrame(tick);
